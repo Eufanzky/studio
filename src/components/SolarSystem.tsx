@@ -112,11 +112,9 @@ const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
     };
 
     const earthOrbitLine = createOrbitLine(earthDistance);
-    earthOrbitLine.rotation.x = Math.PI / 2;
     sun.add(earthOrbitLine);
 
     const moonOrbitLine = createOrbitLine(MOON_DISTANCE);
-    moonOrbitLine.rotation.x = Math.PI / 2;
     earth.add(moonOrbitLine);
 
 
