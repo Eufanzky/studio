@@ -1,11 +1,12 @@
 
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { CelestialBody } from '@/types/celestial-body';
+import { PlanetInfoCard } from './PlanetInfoCard';
 
-// Define constants for the solar system to keep scales visually clear.
 const SUN_RADIUS = 2.5;
 
 const planetData = [
@@ -19,10 +20,33 @@ const planetData = [
   { name: 'Neptune', radius: 0.75, distance: 42, color: 0x3f51b5, orbitSpeed: 0.00005, rotationSpeed: 0.0028 },
 ];
 
-
 const SolarSystem = () => {
   const mountRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls>();
+  const [selectedBody, setSelectedBody] = useState<CelestialBody | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [targetObject, setTargetObject] = useState<THREE.Object3D | null>(null);
+
+  const fetchBodyData = async (name: string) => {
+    if (selectedBody?.englishName.toLowerCase() === name.toLowerCase()) {
+      return;
+    }
+    setLoading(true);
+    setSelectedBody(null);
+    try {
+      const res = await fetch(`https://api.le-systeme-solaire.net/rest/bodies/${name.toLowerCase()}`);
+      if (!res.ok) {
+        throw new Error('Failed to fetch data');
+      }
+      const data: CelestialBody = await res.json();
+      setSelectedBody(data);
+    } catch (error) {
+      console.error('Error fetching celestial body data:', error);
+      setSelectedBody(null);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -78,7 +102,7 @@ const SolarSystem = () => {
         const y = (Math.random() - 0.5) * 2000;
         const z = (Math.random() - 0.5) * 2000;
         const distance = Math.sqrt(x*x + y*y + z*z);
-        if(distance > 300) { // only render stars beyond a certain distance
+        if(distance > 300) {
           starVertices.push(x, y, z);
         }
     }
@@ -93,13 +117,12 @@ const SolarSystem = () => {
       sun.add(planetPivot);
 
       const geometry = new THREE.SphereGeometry(data.radius, 32, 32);
-      const material = new THREE.MeshStandardMaterial({ color: data.color });
+      const material = new THREE.MeshStandardMaterial({ color: data.color, roughness: 0.8, metalness: 0.2 });
       const planet = new THREE.Mesh(geometry, material);
       planet.name = data.name;
       planet.position.x = data.distance;
       planetPivot.add(planet);
 
-      // Orbit Line
       const orbitGeom = new THREE.RingGeometry(data.distance - 0.02, data.distance + 0.02, 128);
       const orbitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, opacity: 0.1, transparent: true });
       const orbitLine = new THREE.Mesh(orbitGeom, orbitMat);
@@ -114,6 +137,7 @@ const SolarSystem = () => {
         const moonGeom = new THREE.SphereGeometry(data.moon.radius, 32, 32);
         const moonMat = new THREE.MeshStandardMaterial({ color: data.moon.color });
         moon = new THREE.Mesh(moonGeom, moonMat);
+        moon.name = "Moon";
         moon.position.x = data.moon.distance;
         moonPivot.add(moon);
         
@@ -136,14 +160,13 @@ const SolarSystem = () => {
       return { planet, planetPivot, data, moon, moonPivot, ring };
     });
 
-    const celestialBodies = [sun, ...planets.map(p => p.planet)];
-    
-    // INTERACTIVITY
+    const celestialBodies = [sun, ...planets.map(p => p.planet), ...planets.map(p => p.moon).filter(m => m)];
+    setTargetObject(sun);
+
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     let hoveredObject: THREE.Object3D | null = null;
-    let targetObject: THREE.Object3D | null = null;
-
+    
     const onMouseMove = (event: MouseEvent) => {
         if (!mountRef.current) return;
         const rect = renderer.domElement.getBoundingClientRect();
@@ -153,12 +176,12 @@ const SolarSystem = () => {
 
     const onClick = () => {
         raycaster.setFromCamera(mouse, camera);
-        const intersects = raycaster.intersectObjects(celestialBodies);
+        const intersects = raycaster.intersectObjects(celestialBodies.filter(b => b) as THREE.Object3D[]);
 
         if (intersects.length > 0) {
-            targetObject = intersects[0].object;
-        } else {
-            targetObject = sun; // default to sun if clicking on empty space
+            const clickedObject = intersects[0].object;
+            setTargetObject(clickedObject);
+            fetchBodyData(clickedObject.name);
         }
     };
 
@@ -166,12 +189,10 @@ const SolarSystem = () => {
     window.addEventListener('click', onClick);
 
 
-    // ANIMATION LOOP
     let animationFrameId: number;
     const animate = () => {
-      // Hover effect
       raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObjects(celestialBodies);
+      const intersects = raycaster.intersectObjects(celestialBodies.filter(b => b) as THREE.Object3D[]);
 
       if (intersects.length > 0) {
         const newHovered = intersects[0].object;
@@ -181,7 +202,7 @@ const SolarSystem = () => {
           }
           hoveredObject = newHovered;
           if ('material' in hoveredObject) {
-            (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = 1;
+            (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.5;
           }
         }
       } else {
@@ -196,7 +217,7 @@ const SolarSystem = () => {
         planet.rotation.y += data.rotationSpeed;
         planetPivot.rotation.y += data.orbitSpeed;
         if(moon && moonPivot && data.moon) {
-            moon.rotation.y += data.rotationSpeed * 2; // make it a bit faster
+            moon.rotation.y += data.rotationSpeed * 2;
             moonPivot.rotation.y += data.moon.orbitSpeed;
         }
       });
@@ -206,6 +227,13 @@ const SolarSystem = () => {
         const targetPosition = new THREE.Vector3();
         targetObject.getWorldPosition(targetPosition);
         controlsRef.current.target.lerp(targetPosition, 0.05);
+
+        const camDistance = targetObject.name === "Sun" ? 50 : (targetObject as THREE.Mesh).geometry.parameters.radius * 15;
+        const idealOffset = new THREE.Vector3(0, camDistance / 4, camDistance);
+        
+        const idealPosition = new THREE.Vector3().copy(targetPosition).add(idealOffset);
+
+        camera.position.lerp(idealPosition, 0.05);
       }
 
       controls.update();
@@ -214,7 +242,6 @@ const SolarSystem = () => {
     };
     animate();
 
-    // RESIZE HANDLER
     const handleResize = () => {
       if (mountRef.current) {
         const { clientWidth, clientHeight } = mountRef.current;
@@ -226,7 +253,6 @@ const SolarSystem = () => {
     window.addEventListener('resize', handleResize);
     handleResize();
 
-    // CLEANUP
     return () => {
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', onMouseMove);
@@ -236,7 +262,6 @@ const SolarSystem = () => {
       if (mountRef.current && renderer.domElement) {
         mountRef.current.removeChild(renderer.domElement);
       }
-      // Dispose of Three.js objects to free up memory
       sunGeometry.dispose();
       sunMaterial.dispose();
       starGeometry.dispose();
@@ -257,9 +282,12 @@ const SolarSystem = () => {
     };
   }, []);
 
-  return <div ref={mountRef} className="absolute top-0 left-0 w-full h-full cursor-pointer" />;
+  return (
+    <>
+      <div ref={mountRef} className="absolute top-0 left-0 w-full h-full cursor-pointer" />
+      <PlanetInfoCard body={selectedBody} loading={loading} onClose={() => { setSelectedBody(null); setTargetObject(null); }} />
+    </>
+  );
 };
 
 export default SolarSystem;
-
-    
