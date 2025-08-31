@@ -83,26 +83,19 @@ const SolarSystem = () => {
     const textureLoader = new THREE.TextureLoader();
 
     // LIGHTING
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
     scene.add(ambientLight);
     
-    const cameraLight = new THREE.PointLight(0xffffff, 0.5);
-    camera.add(cameraLight);
-    scene.add(camera);
-
     // SUN
     const sunTexture = textureLoader.load('/textures/sun.jpg');
     const sunGeometry = new THREE.SphereGeometry(SUN_RADIUS, 64, 64);
-    const sunMaterial = new THREE.MeshStandardMaterial({
+    const sunMaterial = new THREE.MeshBasicMaterial({
       map: sunTexture,
-      emissiveMap: sunTexture,
-      emissive: 0xffddaa,
-      emissiveIntensity: 1.2,
     });
     const sun = new THREE.Mesh(sunGeometry, sunMaterial);
     sun.name = "Sun";
     scene.add(sun);
-    const sunLight = new THREE.PointLight(0xffffff, 3500, 600);
+    const sunLight = new THREE.PointLight(0xffffff, 4500, 600);
     sun.add(sunLight);
 
     // STARS
@@ -162,7 +155,7 @@ const SolarSystem = () => {
 
       const texture = textureLoader.load(data.textureUrl);
       const geometry = new THREE.SphereGeometry(data.radius, 32, 32);
-      const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9, metalness: 0.1 });
+      const material = new THREE.MeshStandardMaterial({ map: texture });
       const planet = new THREE.Mesh(geometry, material);
       planet.name = data.name;
       planet.position.x = data.distance;
@@ -198,7 +191,7 @@ const SolarSystem = () => {
       if (data.ring) {
         const ringTexture = textureLoader.load(data.ring.textureUrl);
         const ringGeom = new THREE.RingGeometry(data.ring.innerRadius, data.ring.outerRadius, 64);
-        const ringMat = new THREE.MeshBasicMaterial({ map: ringTexture, side: THREE.DoubleSide, opacity: 0.8, transparent: true });
+        const ringMat = new THREE.MeshBasicMaterial({ map: ringTexture, side: THREE.DoubleSide, opacity: 0.8, transparent: true, alphaTest: 0.5 });
         ring = new THREE.Mesh(ringGeom, ringMat);
         ring.rotation.x = Math.PI / 2.2;
         planet.add(ring);
@@ -223,10 +216,14 @@ const SolarSystem = () => {
 
     const onClick = () => {
         raycaster.setFromCamera(mouse, camera);
-        const intersects = raycaster.intersectObjects(celestialBodies.filter(b => b) as THREE.Object3D[], false);
+        const intersects = raycaster.intersectObjects(celestialBodies.filter(b => b) as THREE.Object3D[], true);
 
         if (intersects.length > 0) {
-            const clickedObject = intersects[0].object;
+            let clickedObject = intersects[0].object;
+            // If the ring is clicked, focus on the planet (its parent)
+            if(clickedObject.parent?.name === 'Saturn' && clickedObject !== planets.find(p=>p.data.name==='Saturn')?.planet){
+                clickedObject = clickedObject.parent;
+            }
             setTargetObject(clickedObject);
             fetchBodyData(clickedObject.name);
         }
@@ -239,29 +236,23 @@ const SolarSystem = () => {
     let animationFrameId: number;
     const animate = () => {
       raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObjects(celestialBodies.filter(b => b) as THREE.Object3D[], false);
+      const intersects = raycaster.intersectObjects(celestialBodies.filter(b => b) as THREE.Object3D[], true);
 
       if (intersects.length > 0) {
         const newHovered = intersects[0].object;
         if (hoveredObject !== newHovered) {
-          if (hoveredObject && 'material' in hoveredObject) {
-            (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = 0;
-            if (hoveredObject.name === "Sun") {
-                (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.2;
-            }
+          if (hoveredObject && 'material' in hoveredObject && (hoveredObject as THREE.Mesh).material instanceof THREE.MeshStandardMaterial) {
+            ((hoveredObject as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = 0;
           }
           hoveredObject = newHovered;
-          if ('material' in hoveredObject && hoveredObject.name !== "Sun") {
-            (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.5;
-            (hoveredObject.material as THREE.MeshStandardMaterial).emissive = new THREE.Color(0xffffff);
+          if ('material' in hoveredObject && hoveredObject.name !== "Sun" && (hoveredObject as THREE.Mesh).material instanceof THREE.MeshStandardMaterial) {
+            ((hoveredObject as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = 0.5;
+            ((hoveredObject as THREE.Mesh).material as THREE.MeshStandardMaterial).emissive = new THREE.Color(0xffffff);
           }
         }
       } else {
-        if (hoveredObject && 'material' in hoveredObject) {
-            (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = 0;
-            if (hoveredObject.name === "Sun") {
-                (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.2;
-            }
+        if (hoveredObject && 'material' in hoveredObject && (hoveredObject as THREE.Mesh).material instanceof THREE.MeshStandardMaterial) {
+            ((hoveredObject as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = 0;
         }
         hoveredObject = null;
       }
@@ -305,11 +296,14 @@ const SolarSystem = () => {
                 radius = mesh.geometry.parameters.radius;
             }
         }
-        const camDistance = isSun ? 50 : radius * 15;
+        const camDistance = isSun ? 50 : radius * 5;
         
-        const idealOffset = new THREE.Vector3(0, camDistance / 4, camDistance);
+        const idealOffset = new THREE.Vector3(0, camDistance/4, camDistance);
         
-        const idealPosition = new THREE.Vector3().copy(targetPosition).add(idealOffset);
+        // Rotate the offset by the camera's quaternion to keep it relative to camera rotation
+        const currentCamPos = new THREE.Vector3().subVectors(camera.position, controlsRef.current.target);
+        currentCamPos.setLength(camDistance);
+        const idealPosition = new THREE.Vector3().copy(targetPosition).add(currentCamPos);
 
         camera.position.lerp(idealPosition, 0.05);
       }
