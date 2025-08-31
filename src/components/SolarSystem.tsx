@@ -98,7 +98,7 @@ const SolarSystem = () => {
     const sun = new THREE.Mesh(sunGeometry, sunMaterial);
     sun.name = "Sun";
     scene.add(sun);
-    const sunLight = new THREE.PointLight(0xffffff, 550, 400);
+    const sunLight = new THREE.PointLight(0xffffff, 3500, 600);
     sun.add(sunLight);
 
     // STARS
@@ -294,7 +294,13 @@ const SolarSystem = () => {
         controlsRef.current.target.lerp(targetPosition, 0.05);
         
         const isSun = targetObject.name === "Sun";
-        const radius = (targetObject as THREE.Mesh).geometry.parameters.radius || SUN_RADIUS;
+        let radius = SUN_RADIUS;
+        if ((targetObject as THREE.Mesh).isMesh) {
+            const mesh = targetObject as THREE.Mesh;
+            if (mesh.geometry.type === 'SphereGeometry') {
+                radius = mesh.geometry.parameters.radius;
+            }
+        }
         const camDistance = isSun ? 50 : radius * 15;
         
         const idealOffset = new THREE.Vector3(0, camDistance / 4, camDistance);
