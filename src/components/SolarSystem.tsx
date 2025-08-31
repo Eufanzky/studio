@@ -22,6 +22,7 @@ const planetData = [
 
 const SolarSystem = () => {
   const mountRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<OrbitControls>();
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -50,6 +51,7 @@ const SolarSystem = () => {
     controls.dampingFactor = 0.05;
     controls.minDistance = 5;
     controls.maxDistance = 200;
+    controlsRef.current = controls;
 
     // LIGHTING
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
@@ -63,6 +65,7 @@ const SolarSystem = () => {
       emissiveIntensity: 1.8,
     });
     const sun = new THREE.Mesh(sunGeometry, sunMaterial);
+    sun.name = "Sun";
     scene.add(sun);
     const sunLight = new THREE.PointLight(0xffffff, 450, 200);
     sun.add(sunLight);
@@ -92,6 +95,7 @@ const SolarSystem = () => {
       const geometry = new THREE.SphereGeometry(data.radius, 32, 32);
       const material = new THREE.MeshStandardMaterial({ color: data.color });
       const planet = new THREE.Mesh(geometry, material);
+      planet.name = data.name;
       planet.position.x = data.distance;
       planetPivot.add(planet);
 
@@ -132,9 +136,62 @@ const SolarSystem = () => {
       return { planet, planetPivot, data, moon, moonPivot, ring };
     });
 
+    const celestialBodies = [sun, ...planets.map(p => p.planet)];
+    
+    // INTERACTIVITY
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let hoveredObject: THREE.Object3D | null = null;
+    let targetObject: THREE.Object3D | null = null;
+
+    const onMouseMove = (event: MouseEvent) => {
+        if (!mountRef.current) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const onClick = () => {
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(celestialBodies);
+
+        if (intersects.length > 0) {
+            targetObject = intersects[0].object;
+        } else {
+            targetObject = sun; // default to sun if clicking on empty space
+        }
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('click', onClick);
+
+
     // ANIMATION LOOP
     let animationFrameId: number;
     const animate = () => {
+      // Hover effect
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(celestialBodies);
+
+      if (intersects.length > 0) {
+        const newHovered = intersects[0].object;
+        if (hoveredObject !== newHovered) {
+          if (hoveredObject && 'material' in hoveredObject) {
+            (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = hoveredObject.name === "Sun" ? 1.8 : 0;
+          }
+          hoveredObject = newHovered;
+          if ('material' in hoveredObject) {
+            (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = 1;
+          }
+        }
+      } else {
+        if (hoveredObject && 'material' in hoveredObject) {
+            (hoveredObject.material as THREE.MeshStandardMaterial).emissiveIntensity = hoveredObject.name === "Sun" ? 1.8 : 0;
+        }
+        hoveredObject = null;
+      }
+
+
       planets.forEach(({ planet, planetPivot, data, moon, moonPivot }) => {
         planet.rotation.y += data.rotationSpeed;
         planetPivot.rotation.y += data.orbitSpeed;
@@ -144,6 +201,12 @@ const SolarSystem = () => {
         }
       });
       stars.rotation.y += 0.00005;
+
+      if (targetObject && controlsRef.current) {
+        const targetPosition = new THREE.Vector3();
+        targetObject.getWorldPosition(targetPosition);
+        controlsRef.current.target.lerp(targetPosition, 0.05);
+      }
 
       controls.update();
       renderer.render(scene, camera);
@@ -166,9 +229,11 @@ const SolarSystem = () => {
     // CLEANUP
     return () => {
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('click', onClick);
       cancelAnimationFrame(animationFrameId);
       controls.dispose();
-      if (mountRef.current) {
+      if (mountRef.current && renderer.domElement) {
         mountRef.current.removeChild(renderer.domElement);
       }
       // Dispose of Three.js objects to free up memory
@@ -192,7 +257,9 @@ const SolarSystem = () => {
     };
   }, []);
 
-  return <div ref={mountRef} className="absolute top-0 left-0 w-full h-full" />;
+  return <div ref={mountRef} className="absolute top-0 left-0 w-full h-full cursor-pointer" />;
 };
 
 export default SolarSystem;
+
+    
