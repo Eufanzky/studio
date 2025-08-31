@@ -26,6 +26,7 @@ const SolarSystem = () => {
   const [selectedBody, setSelectedBody] = useState<CelestialBody | null>(null);
   const [loading, setLoading] = useState(false);
   const [targetObject, setTargetObject] = useState<THREE.Object3D | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
 
   const fetchBodyData = async (name: string) => {
     if (selectedBody?.englishName.toLowerCase() === name.toLowerCase()) {
@@ -53,6 +54,7 @@ const SolarSystem = () => {
 
     // SCENE SETUP
     const scene = new THREE.Scene();
+    sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(
       75,
       window.innerWidth / window.innerHeight,
@@ -344,8 +346,8 @@ const SolarSystem = () => {
 
   const handleCloseCard = () => {
     setSelectedBody(null);
-    if(scene?.children) {
-        const sun = scene.children.find(c => c.name === "Sun");
+    if(sceneRef.current) {
+        const sun = sceneRef.current.children.find(c => c.name === "Sun");
         if(sun) setTargetObject(sun);
     }
   }
@@ -359,5 +361,3 @@ const SolarSystem = () => {
 };
 
 export default SolarSystem;
-
-    
