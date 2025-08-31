@@ -1,10 +1,6 @@
 
 import SolarSystem from '@/components/SolarSystem';
 
-// Constants for the initial state of the solar system
-const EARTH_DISTANCE = 10;
-const MAX_DISTANCE = 50;
-
 export default function Home() {
   return (
     <div className="relative flex h-screen w-full flex-col overflow-hidden bg-background">
@@ -13,7 +9,7 @@ export default function Home() {
       </header>
 
       <main className="flex-1">
-        <SolarSystem earthDistance={EARTH_DISTANCE} />
+        <SolarSystem />
       </main>
     </div>
   );

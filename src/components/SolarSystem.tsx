@@ -5,28 +5,22 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-
 // Define constants for the solar system to keep scales visually clear.
-const SUN_RADIUS = 2;
-const EARTH_RADIUS = 0.5;
-const MOON_RADIUS = 0.15;
-const MOON_DISTANCE = 2;
+const SUN_RADIUS = 2.5;
 
-const EARTH_ORBIT_SPEED = 0.0005;
-const MOON_ORBIT_SPEED = 0.0025;
-const EARTH_ROTATION_SPEED = 0.001;
-const MOON_ROTATION_SPEED = 0.002;
+const planetData = [
+  { name: 'Mercury', radius: 0.2, distance: 4, color: 0xafafaf, orbitSpeed: 0.004, rotationSpeed: 0.001 },
+  { name: 'Venus', radius: 0.4, distance: 7, color: 0xd4a373, orbitSpeed: 0.002, rotationSpeed: 0.0005 },
+  { name: 'Earth', radius: 0.5, distance: 10, color: 0x3eb489, orbitSpeed: 0.001, rotationSpeed: 0.001, moon: { radius: 0.15, distance: 1.5, color: 0x808080, orbitSpeed: 0.005 } },
+  { name: 'Mars', radius: 0.3, distance: 14, color: 0xc1440e, orbitSpeed: 0.0008, rotationSpeed: 0.0012 },
+  { name: 'Jupiter', radius: 1.5, distance: 20, color: 0xad8a56, orbitSpeed: 0.0004, rotationSpeed: 0.004 },
+  { name: 'Saturn', radius: 1.2, distance: 28, color: 0xf0d8a8, orbitSpeed: 0.0002, rotationSpeed: 0.0035, ring: { innerRadius: 1.5, outerRadius: 2.5 } },
+  { name: 'Uranus', radius: 0.8, distance: 35, color: 0x00bfff, orbitSpeed: 0.0001, rotationSpeed: 0.003 },
+  { name: 'Neptune', radius: 0.75, distance: 42, color: 0x3f51b5, orbitSpeed: 0.00005, rotationSpeed: 0.0028 },
+];
 
-// Colors
-const SUN_COLOR = 0xd4a373; // Golden Yellow
-const EARTH_COLOR = 0x3eb489; // Deep Sky Blue (as per hex)
-const MOON_COLOR = 0x808080; // Gray
 
-type SolarSystemProps = {
-  earthDistance: number;
-};
-
-const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
+const SolarSystem = () => {
   const mountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,8 +34,8 @@ const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
       0.1,
       1000
     );
-    camera.position.z = 20;
-    camera.position.y = 5;
+    camera.position.z = 50;
+    camera.position.y = 15;
     camera.lookAt(0, 0, 0);
 
     // RENDERER SETUP
@@ -55,85 +49,103 @@ const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
     controls.minDistance = 5;
-    controls.maxDistance = 100;
+    controls.maxDistance = 200;
 
     // LIGHTING
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.1);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
     scene.add(ambientLight);
 
     // SUN
-    const sunGeometry = new THREE.SphereGeometry(SUN_RADIUS, 32, 32);
-    // Use MeshStandardMaterial for better lighting effects. Emissive makes it glow.
+    const sunGeometry = new THREE.SphereGeometry(SUN_RADIUS, 64, 64);
     const sunMaterial = new THREE.MeshStandardMaterial({
-      color: SUN_COLOR,
-      emissive: SUN_COLOR,
-      emissiveIntensity: 1.5,
+      color: 0xffa500,
+      emissive: 0xffa500,
+      emissiveIntensity: 1.8,
     });
     const sun = new THREE.Mesh(sunGeometry, sunMaterial);
     scene.add(sun);
-
-    // Add a point light inside the sun to cast light and shadows.
-    const sunLight = new THREE.PointLight(0xffffff, 300, 100);
+    const sunLight = new THREE.PointLight(0xffffff, 450, 200);
     sun.add(sunLight);
 
-    // EARTH
-    // Create a pivot point for Earth's orbit around the Sun.
-    const earthPivot = new THREE.Object3D();
-    sun.add(earthPivot);
+    // STARS
+    const starGeometry = new THREE.BufferGeometry();
+    const starVertices = [];
+    for (let i = 0; i < 10000; i++) {
+        const x = (Math.random() - 0.5) * 2000;
+        const y = (Math.random() - 0.5) * 2000;
+        const z = (Math.random() - 0.5) * 2000;
+        const distance = Math.sqrt(x*x + y*y + z*z);
+        if(distance > 300) { // only render stars beyond a certain distance
+          starVertices.push(x, y, z);
+        }
+    }
+    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+    const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3 });
+    const stars = new THREE.Points(starGeometry, starMaterial);
+    scene.add(stars);
 
-    const earthGeometry = new THREE.SphereGeometry(EARTH_RADIUS, 32, 32);
-    const earthMaterial = new THREE.MeshStandardMaterial({ color: EARTH_COLOR });
-    const earth = new THREE.Mesh(earthGeometry, earthMaterial);
-    earth.position.x = earthDistance;
-    earthPivot.add(earth);
+    // PLANETS
+    const planets = planetData.map(data => {
+      const planetPivot = new THREE.Object3D();
+      sun.add(planetPivot);
 
-    // MOON
-    // Create a pivot point for the Moon's orbit around the Earth.
-    const moonPivot = new THREE.Object3D();
-    earth.add(moonPivot);
+      const geometry = new THREE.SphereGeometry(data.radius, 32, 32);
+      const material = new THREE.MeshStandardMaterial({ color: data.color });
+      const planet = new THREE.Mesh(geometry, material);
+      planet.position.x = data.distance;
+      planetPivot.add(planet);
 
-    const moonGeometry = new THREE.SphereGeometry(MOON_RADIUS, 32, 32);
-    const moonMaterial = new THREE.MeshStandardMaterial({ color: MOON_COLOR });
-    const moon = new THREE.Mesh(moonGeometry, moonMaterial);
-    moon.position.x = MOON_DISTANCE;
-    moonPivot.add(moon);
-    
-    // Orbit lines for visualization
-    const createOrbitLine = (radius: number) => {
-      const geometry = new THREE.BufferGeometry();
-      const points = [];
-      for (let i = 0; i <= 360; i++) {
-        const theta = (i * Math.PI) / 180;
-        points.push(new THREE.Vector3(Math.cos(theta) * radius, 0, Math.sin(theta) * radius));
+      // Orbit Line
+      const orbitGeom = new THREE.RingGeometry(data.distance - 0.02, data.distance + 0.02, 128);
+      const orbitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, opacity: 0.1, transparent: true });
+      const orbitLine = new THREE.Mesh(orbitGeom, orbitMat);
+      orbitLine.rotation.x = Math.PI / 2;
+      sun.add(orbitLine);
+      
+      let moon: THREE.Mesh | undefined, moonPivot: THREE.Object3D | undefined;
+      if (data.moon) {
+        moonPivot = new THREE.Object3D();
+        planet.add(moonPivot);
+
+        const moonGeom = new THREE.SphereGeometry(data.moon.radius, 32, 32);
+        const moonMat = new THREE.MeshStandardMaterial({ color: data.moon.color });
+        moon = new THREE.Mesh(moonGeom, moonMat);
+        moon.position.x = data.moon.distance;
+        moonPivot.add(moon);
+        
+        const moonOrbitGeom = new THREE.RingGeometry(data.moon.distance - 0.01, data.moon.distance + 0.01, 64);
+        const moonOrbitMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, opacity: 0.2, transparent: true });
+        const moonOrbitLine = new THREE.Mesh(moonOrbitGeom, moonOrbitMat);
+        moonOrbitLine.rotation.x = Math.PI/2;
+        planet.add(moonOrbitLine);
       }
-      geometry.setFromPoints(points);
-      const material = new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.2, transparent: true });
-      return new THREE.Line(geometry, material);
-    };
+      
+      let ring: THREE.Mesh | undefined;
+      if (data.ring) {
+        const ringGeom = new THREE.RingGeometry(data.ring.innerRadius, data.ring.outerRadius, 64);
+        const ringMat = new THREE.MeshBasicMaterial({ color: data.color, side: THREE.DoubleSide, opacity: 0.4, transparent: true });
+        ring = new THREE.Mesh(ringGeom, ringMat);
+        ring.rotation.x = Math.PI / 2.2;
+        planet.add(ring);
+      }
 
-    const earthOrbitLine = createOrbitLine(earthDistance);
-    sun.add(earthOrbitLine);
-
-    const moonOrbitLine = createOrbitLine(MOON_DISTANCE);
-    earth.add(moonOrbitLine);
-
+      return { planet, planetPivot, data, moon, moonPivot, ring };
+    });
 
     // ANIMATION LOOP
     let animationFrameId: number;
     const animate = () => {
-      // Earth rotation on its axis
-      earth.rotation.y += EARTH_ROTATION_SPEED;
-      // Earth revolution around the Sun
-      earthPivot.rotation.y += EARTH_ORBIT_SPEED;
+      planets.forEach(({ planet, planetPivot, data, moon, moonPivot }) => {
+        planet.rotation.y += data.rotationSpeed;
+        planetPivot.rotation.y += data.orbitSpeed;
+        if(moon && moonPivot && data.moon) {
+            moon.rotation.y += data.rotationSpeed * 2; // make it a bit faster
+            moonPivot.rotation.y += data.moon.orbitSpeed;
+        }
+      });
+      stars.rotation.y += 0.00005;
 
-      // Moon rotation on its axis
-      moon.rotation.y += MOON_ROTATION_SPEED;
-      // Moon revolution around the Earth
-      moonPivot.rotation.y += MOON_ORBIT_SPEED;
-
-      // Update controls
       controls.update();
-
       renderer.render(scene, camera);
       animationFrameId = requestAnimationFrame(animate);
     };
@@ -149,7 +161,7 @@ const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
       }
     };
     window.addEventListener('resize', handleResize);
-    handleResize(); // Set initial size
+    handleResize();
 
     // CLEANUP
     return () => {
@@ -162,13 +174,23 @@ const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
       // Dispose of Three.js objects to free up memory
       sunGeometry.dispose();
       sunMaterial.dispose();
-      earthGeometry.dispose();
-      earthMaterial.dispose();
-      moonGeometry.dispose();
-      moonMaterial.dispose();
+      starGeometry.dispose();
+      starMaterial.dispose();
+      planets.forEach(({ planet, moon, ring }) => {
+        planet.geometry.dispose();
+        (planet.material as THREE.Material).dispose();
+        if(moon) {
+            moon.geometry.dispose();
+            (moon.material as THREE.Material).dispose();
+        }
+        if(ring) {
+            ring.geometry.dispose();
+            (ring.material as THREE.Material).dispose();
+        }
+      });
       renderer.dispose();
     };
-  }, [earthDistance]);
+  }, []);
 
   return <div ref={mountRef} className="absolute top-0 left-0 w-full h-full" />;
 };
