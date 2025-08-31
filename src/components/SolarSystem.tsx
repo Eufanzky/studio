@@ -83,8 +83,12 @@ const SolarSystem = () => {
     const textureLoader = new THREE.TextureLoader();
 
     // LIGHTING
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
     scene.add(ambientLight);
+    
+    const cameraLight = new THREE.PointLight(0xffffff, 0.5);
+    camera.add(cameraLight);
+    scene.add(camera);
 
     // SUN
     const sunTexture = textureLoader.load('/textures/sun.jpg');
@@ -367,3 +371,5 @@ const SolarSystem = () => {
 };
 
 export default SolarSystem;
+
+    
