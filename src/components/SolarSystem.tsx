@@ -193,7 +193,7 @@ const SolarSystem = () => {
       return { planet, planetPivot, data, moon, moonPivot, ring };
     });
 
-    const celestialBodies = [sun, ...planets.map(p => p.planet), ...planets.map(p => p.moon).filter(m => m)];
+    const celestialBodies = [sun, ...planets.map(p => p.planet), ...planets.map(p => p.moon).filter((m): m is THREE.Mesh => !!m)];
     setTargetObject(sun);
 
     const raycaster = new THREE.Raycaster();
@@ -209,7 +209,7 @@ const SolarSystem = () => {
 
     const onClick = () => {
         raycaster.setFromCamera(mouse, camera);
-        const intersects = raycaster.intersectObjects(celestialBodies.filter(b => b) as THREE.Object3D[], true);
+        const intersects = raycaster.intersectObjects(celestialBodies.filter((b): b is THREE.Object3D => !!b), true);
 
         if (intersects.length > 0) {
             let clickedObject = intersects[0].object;
@@ -217,8 +217,10 @@ const SolarSystem = () => {
             if(clickedObject.parent?.name === 'Saturn' && clickedObject !== planets.find(p=>p.data.name==='Saturn')?.planet){
                 clickedObject = clickedObject.parent;
             }
-            setTargetObject(clickedObject);
-            fetchBodyData(clickedObject.name);
+            if (clickedObject) {
+              setTargetObject(clickedObject);
+              fetchBodyData(clickedObject.name);
+            }
         }
     };
 
@@ -229,7 +231,7 @@ const SolarSystem = () => {
     let animationFrameId: number;
     const animate = () => {
       raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObjects(celestialBodies.filter(b => b) as THREE.Object3D[], true);
+      const intersects = raycaster.intersectObjects(celestialBodies.filter((b): b is THREE.Object3D => !!b), true);
 
       if (intersects.length > 0) {
         const newHovered = intersects[0].object;
