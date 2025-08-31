@@ -3,6 +3,8 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
 
 // Define constants for the solar system to keep scales visually clear.
 const SUN_RADIUS = 2;
@@ -47,6 +49,13 @@ const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(window.devicePixelRatio);
     mountRef.current.appendChild(renderer.domElement);
+
+    // CONTROLS
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 5;
+    controls.maxDistance = 100;
 
     // LIGHTING
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.1);
@@ -124,6 +133,9 @@ const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
       // Moon revolution around the Earth
       moonPivot.rotation.y += MOON_ORBIT_SPEED;
 
+      // Update controls
+      controls.update();
+
       renderer.render(scene, camera);
       animationFrameId = requestAnimationFrame(animate);
     };
@@ -145,6 +157,7 @@ const SolarSystem = ({ earthDistance }: SolarSystemProps) => {
     return () => {
       window.removeEventListener('resize', handleResize);
       cancelAnimationFrame(animationFrameId);
+      controls.dispose();
       if (mountRef.current) {
         mountRef.current.removeChild(renderer.domElement);
       }

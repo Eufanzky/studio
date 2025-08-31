@@ -1,4 +1,4 @@
-import PlanetSuggestionForm from '@/components/PlanetSuggestionForm';
+
 import SolarSystem from '@/components/SolarSystem';
 
 // Constants for the initial state of the solar system
@@ -15,15 +15,6 @@ export default function Home() {
       <main className="flex-1">
         <SolarSystem earthDistance={EARTH_DISTANCE} />
       </main>
-
-      <footer className="absolute bottom-0 left-0 z-10 w-full p-4">
-        <div className="max-w-2xl mx-auto">
-          <PlanetSuggestionForm
-            existingPlanetDistances={[EARTH_DISTANCE]}
-            sunDistanceMax={MAX_DISTANCE}
-          />
-        </div>
-      </footer>
     </div>
   );
 }
