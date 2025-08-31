@@ -304,7 +304,10 @@ const SolarSystem = () => {
       }
 
       controls.update();
+      console.log("Good here");
       renderer.render(scene, camera);
+      console.log("Good here too?")
+
       animationFrameId = requestAnimationFrame(animate);
     };
     animate();
